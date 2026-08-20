@@ -1,0 +1,19 @@
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "5000:5000"
+    volumes:
+      - research-data:/app/uploads
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MONGO_URI: ${MONGO_URI:-mongodb://localhost:27017}
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  research-data:
