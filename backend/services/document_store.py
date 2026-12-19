@@ -28,7 +28,9 @@ def init_store():
             CREATE TABLE IF NOT EXISTS chunks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, document_id TEXT NOT NULL,
                 text TEXT NOT NULL, page INTEGER NOT NULL, chunk_index INTEGER NOT NULL,
-                embedding_json TEXT NOT NULL
+                embedding_json TEXT NOT NULL,
+                source_file TEXT DEFAULT '',
+                section TEXT DEFAULT 'General'
             );
             CREATE TABLE IF NOT EXISTS conversations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, user_email TEXT, question TEXT NOT NULL,
@@ -40,6 +42,11 @@ def init_store():
                 updated_at TEXT NOT NULL
             );
         ''')
+        existing_cols = {row['name'] for row in connection.execute('PRAGMA table_info(chunks)').fetchall()}
+        if 'source_file' not in existing_cols:
+            connection.execute("ALTER TABLE chunks ADD COLUMN source_file TEXT DEFAULT ''")
+        if 'section' not in existing_cols:
+            connection.execute("ALTER TABLE chunks ADD COLUMN section TEXT DEFAULT 'General'")
 
 
 def save_document(filename, title, pages, chunks):
@@ -53,8 +60,19 @@ def save_document(filename, title, pages, chunks):
             (document_id, title or filename, filename, text, json.dumps(pages), 'ready', now),
         )
         connection.executemany(
-            'INSERT INTO chunks (document_id, text, page, chunk_index, embedding_json) VALUES (?, ?, ?, ?, ?)',
-            [(document_id, chunk['text'], chunk['page'], chunk['chunk_index'], json.dumps(create_embedding(chunk['text'])['vector'])) for chunk in chunks],
+            'INSERT INTO chunks (document_id, text, page, chunk_index, embedding_json, source_file, section) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [
+                (
+                    document_id,
+                    chunk['text'],
+                    chunk['page'],
+                    chunk['chunk_index'],
+                    json.dumps(create_embedding(chunk['text'])['vector']),
+                    chunk.get('source_file') or filename,
+                    chunk.get('section') or 'General',
+                )
+                for chunk in chunks
+            ],
         )
     return get_document(document_id)
 
@@ -84,7 +102,11 @@ def list_documents(search=''):
             'SELECT id, title, filename, text, pages_json, status, uploaded_at FROM documents WHERE title LIKE ? OR filename LIKE ? ORDER BY uploaded_at DESC',
             (pattern, pattern),
         ).fetchall()
-    return [{key: document[key] for key in ('id', 'title', 'filename', 'status', 'uploaded_at')} | {'page_count': len(document['pages']), 'word_count': len(document['text'].split())} for document in map(_document_from_row, rows)]
+    return [
+        {key: document[key] for key in ('id', 'title', 'filename', 'status', 'uploaded_at')}
+        | {'page_count': len(document['pages']), 'word_count': len(document['text'].split())}
+        for document in map(_document_from_row, rows)
+    ]
 
 
 def get_document_chunks(document_ids=None):
@@ -99,7 +121,12 @@ def get_document_chunks(document_ids=None):
 
 
 def save_document_text(filename, text):
-    return save_document(filename, filename, [{'page': 1, 'text': text or ''}], [{'text': text or '', 'page': 1, 'chunk_index': 0}])
+    return save_document(
+        filename,
+        filename,
+        [{'page': 1, 'text': text or '', 'section': 'General'}],
+        [{'text': text or '', 'page': 1, 'chunk_index': 0, 'source_file': filename, 'section': 'General'}],
+    )
 
 
 def get_latest_document_text():
@@ -115,13 +142,19 @@ def get_latest_document_name():
 def save_conversation(question, answer, citations, user_email=None):
     init_store()
     with _connect() as connection:
-        connection.execute('INSERT INTO conversations (user_email, question, answer, citations_json, created_at) VALUES (?, ?, ?, ?, ?)', (user_email, question, answer, json.dumps(citations), datetime.now(timezone.utc).isoformat()))
+        connection.execute(
+            'INSERT INTO conversations (user_email, question, answer, citations_json, created_at) VALUES (?, ?, ?, ?, ?)',
+            (user_email, question, answer, json.dumps(citations), datetime.now(timezone.utc).isoformat()),
+        )
 
 
 def list_conversations(user_email=None):
     init_store()
     with _connect() as connection:
-        rows = connection.execute('SELECT * FROM conversations WHERE user_email = ? OR (? IS NULL AND user_email IS NULL) ORDER BY created_at DESC LIMIT 50', (user_email, user_email)).fetchall()
+        rows = connection.execute(
+            'SELECT * FROM conversations WHERE user_email = ? OR (? IS NULL AND user_email IS NULL) ORDER BY created_at DESC LIMIT 50',
+            (user_email, user_email),
+        ).fetchall()
     return [dict(row) | {'citations': json.loads(row['citations_json'])} for row in rows]
 
 
@@ -129,12 +162,18 @@ def save_note(title, content, document_id=None, user_email=None):
     init_store()
     now = datetime.now(timezone.utc).isoformat()
     with _connect() as connection:
-        cursor = connection.execute('INSERT INTO notes (user_email, document_id, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', (user_email, document_id, title, content, now, now))
+        cursor = connection.execute(
+            'INSERT INTO notes (user_email, document_id, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+            (user_email, document_id, title, content, now, now),
+        )
     return {'id': cursor.lastrowid, 'title': title, 'content': content, 'document_id': document_id, 'updated_at': now}
 
 
 def list_notes(user_email=None):
     init_store()
     with _connect() as connection:
-        rows = connection.execute('SELECT * FROM notes WHERE user_email = ? OR (? IS NULL AND user_email IS NULL) ORDER BY updated_at DESC', (user_email, user_email)).fetchall()
+        rows = connection.execute(
+            'SELECT * FROM notes WHERE user_email = ? OR (? IS NULL AND user_email IS NULL) ORDER BY updated_at DESC',
+            (user_email, user_email),
+        ).fetchall()
     return [dict(row) for row in rows]

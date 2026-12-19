@@ -1,42 +1,169 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-const panel = 'rounded-3xl border border-white/10 bg-slate-900/75 p-6 shadow-2xl shadow-black/20 backdrop-blur';
+const panel = 'dev-card p-6';
 const titles = {
-  ask: 'Answer across papers', summary: 'Paper summary', compare: 'Paper comparison', gaps: 'Research gaps',
-  review: 'Literature review', methodology: 'Methodology extraction', contradictions: 'Contradictions',
-  visuals: 'Figures and tables', equations: 'Equation explanation', ideas: 'Research ideas', 'knowledge-graph': 'Knowledge graph',
+  ask: 'Answer across papers',
+  summary: 'Paper summary',
+  compare: 'Paper comparison',
+  gaps: 'Research gaps',
+  review: 'Literature review',
+  methodology: 'Methodology extraction',
+  contradictions: 'Contradictions',
+  visuals: 'Figures and tables',
+  equations: 'Equation explanation',
+  ideas: 'Research ideas',
+  'knowledge-graph': 'Knowledge graph',
 };
 
 function List({ items }) {
-  if (!Array.isArray(items) || !items.length) return <p className="text-sm text-slate-400">No evidence extracted.</p>;
-  return <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-slate-300">{items.map((item, index) => <li key={`${index}-${String(item)}`}>{typeof item === 'string' ? item : JSON.stringify(item)}</li>)}</ul>;
+  if (!Array.isArray(items) || !items.length) return <p className="text-sm text-slate-500">No evidence extracted.</p>;
+  return (
+    <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-slate-700">
+      {items.map((item, index) => (
+        <li key={`${index}-${String(item)}`}>{typeof item === 'string' ? item : JSON.stringify(item)}</li>
+      ))}
+    </ul>
+  );
 }
 
 function ResultPage() {
   const [params] = useSearchParams();
   const stored = useMemo(() => {
-    try { return JSON.parse(localStorage.getItem(params.get('id')) || 'null'); } catch { return null; }
+    try {
+      return JSON.parse(localStorage.getItem(params.get('id')) || 'null');
+    } catch {
+      return null;
+    }
   }, [params]);
   const result = stored?.result;
   const feature = stored?.feature || 'analysis';
 
-  if (!result) return <section className={panel}><h2 className="text-2xl font-semibold text-white">Preparing analysis...</h2><p className="mt-2 text-sm text-slate-400">The result is not available yet. Return to the workspace and run the feature again.</p><Link to="/" className="mt-5 inline-block rounded-xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950">Back to workspace</Link></section>;
+  if (!result) {
+    return (
+      <section className={panel}>
+        <h2 className="text-xl font-semibold text-slate-900">Result unavailable</h2>
+        <p className="mt-2 text-sm text-slate-500">Return to the workspace and run the analysis again.</p>
+        <Link to="/" className="mt-5 dev-btn-primary text-xs">
+          Back to workspace
+        </Link>
+      </section>
+    );
+  }
 
-  return <main className="grid gap-5"><header className={panel}><p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Research result</p><h1 className="mt-2 text-3xl font-semibold text-white">{titles[feature] || 'Analysis result'}</h1><p className="mt-2 text-sm text-slate-400">Generated in a separate result page so the full paper evidence can be read clearly.</p><Link to="/" className="mt-4 inline-block text-sm text-cyan-300 underline">Back to workspace</Link></header>{renderResult(feature, result)}</main>;
+  return (
+    <main className="grid gap-5">
+      <header className={panel}>
+        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-blue-600">Research result</p>
+        <h1 className="mt-1.5 text-2xl font-semibold text-slate-900">{titles[feature] || 'Analysis result'}</h1>
+        <p className="mt-1 text-sm text-slate-500">Dedicated full-page view for reading grounded citations and paper evidence.</p>
+        <Link to="/" className="mt-4 inline-block text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+          ← Back to workspace
+        </Link>
+      </header>
+      {renderResult(feature, result)}
+    </main>
+  );
 }
 
 function renderResult(feature, result) {
-  if (feature === 'summary') return <section className={panel}><h2 className="text-xl font-semibold text-cyan-200">{result.title}</h2><h3 className="mt-5 font-semibold text-white">Short summary</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{result.short_summary}</p><h3 className="mt-6 font-semibold text-white">Detailed breakdown</h3>{Object.entries(result.detailed_summary || {}).map(([key, value]) => <div key={key} className="mt-4"><h4 className="font-medium capitalize text-cyan-200">{key.replaceAll('_', ' ')}</h4><List items={Array.isArray(value) ? value : [value]} /></div>)}</section>;
-  if (feature === 'compare') return <section className="grid gap-5 md:grid-cols-2">{result.papers?.map((paper, index) => <article key={paper.document_id} className={panel}><p className="text-xs uppercase text-cyan-300">Paper {index + 1}</p><h2 className="mt-2 text-xl font-semibold text-white">{paper.title}</h2><p className="mt-4 text-sm text-slate-300">{paper.short_summary}</p><h3 className="mt-5 text-cyan-200">Methodology</h3><List items={paper.methodology} /><h3 className="mt-5 text-cyan-200">Results and limitations</h3><List items={[...(paper.datasets_and_results || []), ...(paper.limitations || [])]} /></article>)}<article className={`${panel} md:col-span-2`}><h2 className="text-xl font-semibold text-cyan-200">Shared and distinctive themes</h2><p className="mt-3 text-sm text-slate-300">Shared: {result.shared_themes?.join(', ') || 'None detected'}</p><pre className="mt-4 whitespace-pre-wrap text-sm text-slate-400">{result.methodology_comparison}</pre></article></section>;
-  if (feature === 'ask') return <section className={panel}><h2 className="text-xl font-semibold text-white">Grounded answer</h2><p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-slate-200">{result.answer}</p><h3 className="mt-7 text-cyan-200">Sources</h3>{result.citations?.map((citation, index) => <blockquote key={index} className="mt-3 border-l-2 border-cyan-300 pl-4 text-sm text-slate-300">{citation.chunk}<footer className="mt-1 text-cyan-200">[{citation.title}, p. {citation.page}]</footer></blockquote>)}</section>;
-  if (feature === 'review') return <section className={panel}><h2 className="text-xl font-semibold text-white">{result.title}</h2><p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-slate-300">{result.review}</p><h3 className="mt-7 text-cyan-200">Paper references</h3><div className="mt-3 grid gap-3 md:grid-cols-2">{result.papers?.map((paper) => <article key={paper.title} className="rounded-2xl border border-white/10 bg-slate-800/60 p-4"><h4 className="font-semibold text-white">{paper.title}</h4><p className="mt-2 text-sm text-slate-400">{paper.abstract_summary}</p><div className="mt-3 flex gap-3 text-xs"><a className="text-cyan-300 underline" target="_blank" rel="noreferrer" href={paper.reference_links?.title_search}>Google Scholar</a><a className="text-cyan-300 underline" target="_blank" rel="noreferrer" href={paper.reference_links?.semantic_scholar}>Semantic Scholar</a></div></article>)}</div></section>;
-  if (feature === 'methodology') return <section className={panel}><h2 className="text-xl font-semibold text-white">{result.title}</h2><div className="mt-5 grid gap-5 md:grid-cols-3"><article><h3 className="text-cyan-200">Workflow</h3><List items={result.workflow} /></article><article><h3 className="text-cyan-200">Method evidence</h3><List items={result.method_steps} /></article><article><h3 className="text-cyan-200">Datasets and metrics</h3><List items={[...(result.datasets || []), ...(result.evaluation_metrics || [])]} /></article></div><h3 className="mt-7 text-cyan-200">Experimental signals</h3><p className="mt-2 text-sm text-slate-300">{result.experimental_signals?.join(', ') || 'No signals extracted.'}</p></section>;
-  if (feature === 'visuals') return <section className={panel}><h2 className="text-xl font-semibold text-white">Figures and tables</h2><p className="mt-2 text-sm text-slate-400">Text extraction identifies captions and gives you a checklist for reading the original visual evidence.</p><div className="mt-5 grid gap-5 md:grid-cols-2"><article><h3 className="text-cyan-200">Figures</h3>{result.figures?.map((item, index) => <div key={index} className="mt-3 rounded-2xl border border-white/10 bg-slate-800/60 p-4 text-sm"><p className="text-white">{item.description}</p><p className="mt-2 text-slate-400">{item.interpretation}</p></div>) || <p className="mt-3 text-sm text-slate-400">No figure captions extracted.</p>}</article><article><h3 className="text-cyan-200">Tables</h3>{result.tables?.map((item, index) => <div key={index} className="mt-3 rounded-2xl border border-white/10 bg-slate-800/60 p-4 text-sm"><p className="text-white">{item.description}</p><p className="mt-2 text-slate-400">{item.interpretation}</p></div>) || <p className="mt-3 text-sm text-slate-400">No table captions extracted.</p>}</article></div></section>;
-  if (feature === 'equations') return <section className={panel}><h2 className="text-xl font-semibold text-white">Equation explanation</h2><p className="mt-2 text-sm text-slate-400">{result.question || 'No additional question was supplied.'}</p><div className="mt-5 space-y-4">{result.equations?.map((item, index) => <article key={index} className="rounded-2xl border border-white/10 bg-slate-800/60 p-4"><p className="font-mono text-cyan-100">{item.equation_or_context}</p><p className="mt-3 text-sm text-slate-300">{item.explanation}</p><p className="mt-2 text-xs text-slate-400">Variables: {item.variables?.join(', ') || 'Not detected'}<br />How to use: {item.how_to_use}</p></article>)}</div></section>;
-  if (feature === 'ideas') return <section className={panel}><h2 className="text-xl font-semibold text-white">Research ideas</h2><p className="mt-2 text-sm text-slate-400">These ideas are grounded in underexplored topics and limitations found in the selected papers.</p><div className="mt-5 grid gap-4 md:grid-cols-2">{result.ideas?.map((idea) => <article key={idea.title} className="rounded-2xl border border-white/10 bg-slate-800/60 p-4"><h3 className="font-semibold text-cyan-200">{idea.title}</h3><p className="mt-3 text-sm text-white">Research question</p><p className="text-sm text-slate-300">{idea.research_question}</p><p className="mt-3 text-sm text-white">Suggested experiment</p><p className="text-sm text-slate-400">{idea.suggested_experiment}</p></article>)}</div></section>;
-  if (feature === 'knowledge-graph') return <section className={panel}><h2 className="text-xl font-semibold text-white">Knowledge graph</h2><p className="mt-2 text-sm text-slate-300">{result.instructions}</p><div className="mt-4 flex gap-4 text-sm text-cyan-200"><span>{result.paper_count} papers</span><span>{result.concept_count} concepts</span><span>{result.edges?.length || 0} relationships</span></div><div className="mt-5 grid gap-3 md:grid-cols-2"><article><h3 className="text-cyan-200">Paper nodes</h3><List items={(result.nodes || []).filter((node) => node.type === 'paper').map((node) => node.label)} /></article><article><h3 className="text-cyan-200">Concept nodes</h3><List items={(result.nodes || []).filter((node) => node.type === 'concept').map((node) => node.label)} /></article></div></section>;
-  return <section className={panel}><h2 className="text-xl font-semibold text-white">{titles[feature]}</h2><div className="mt-5 space-y-5">{Object.entries(result).filter(([key]) => key !== 'status').map(([key, value]) => <div key={key}><h3 className="font-semibold capitalize text-cyan-200">{key.replaceAll('_', ' ')}</h3>{Array.isArray(value) ? <List items={value} /> : <pre className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}</pre>}</div>)}</div></section>;
+  if (feature === 'summary') {
+    return (
+      <section className={panel}>
+        <h2 className="text-lg font-semibold text-slate-900">{result.title}</h2>
+        <h3 className="mt-5 text-sm font-semibold text-slate-800">Short summary</h3>
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{result.short_summary}</p>
+        <h3 className="mt-6 text-sm font-semibold text-slate-800">Detailed breakdown</h3>
+        {Object.entries(result.detailed_summary || {}).map(([key, value]) => (
+          <div key={key} className="mt-4">
+            <h4 className="font-medium capitalize text-blue-700 text-sm">{key.replaceAll('_', ' ')}</h4>
+            <List items={Array.isArray(value) ? value : [value]} />
+          </div>
+        ))}
+      </section>
+    );
+  }
+  if (feature === 'compare') {
+    return (
+      <section className="grid gap-5 md:grid-cols-2">
+        {result.papers?.map((paper, index) => (
+          <article key={paper.document_id} className={panel}>
+            <p className="font-mono text-[11px] uppercase text-blue-600 font-semibold">Paper {index + 1}</p>
+            <h2 className="mt-1.5 text-lg font-semibold text-slate-900">{paper.title}</h2>
+            <p className="mt-3 text-sm text-slate-700">{paper.short_summary}</p>
+            <h3 className="mt-5 text-sm font-semibold text-slate-800">Methodology</h3>
+            <List items={paper.methodology} />
+            <h3 className="mt-5 text-sm font-semibold text-slate-800">Results and limitations</h3>
+            <List items={[...(paper.datasets_and_results || []), ...(paper.limitations || [])]} />
+          </article>
+        ))}
+        <article className={`${panel} md:col-span-2`}>
+          <h2 className="text-lg font-semibold text-slate-900">Shared and distinctive themes</h2>
+          <p className="mt-2 text-sm text-slate-700">Shared: {result.shared_themes?.join(', ') || 'None detected'}</p>
+          <pre className="mt-4 whitespace-pre-wrap text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-4">{result.methodology_comparison}</pre>
+        </article>
+      </section>
+    );
+  }
+  if (feature === 'ask') {
+    return (
+      <section className={panel}>
+        <h2 className="text-lg font-semibold text-slate-900">Grounded answer</h2>
+        <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-700">{result.answer}</p>
+        <h3 className="mt-6 text-sm font-semibold text-slate-800">Sources</h3>
+        {result.citations?.map((citation, index) => (
+          <blockquote key={index} className="mt-3 border-l-2 border-blue-500 bg-slate-50 rounded-r-lg p-3 pl-4 text-sm text-slate-700">
+            {citation.chunk}
+            <footer className="mt-1.5 font-mono text-xs text-blue-700">
+              [{citation.title}, p. {citation.page}{citation.section ? ` · ${citation.section}` : ''}]
+            </footer>
+          </blockquote>
+        ))}
+      </section>
+    );
+  }
+  if (feature === 'review') {
+    return (
+      <section className={panel}>
+        <h2 className="text-lg font-semibold text-slate-900">{result.title}</h2>
+        <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-700">{result.review}</p>
+        <h3 className="mt-6 text-sm font-semibold text-slate-800">Paper references</h3>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {result.papers?.map((paper) => (
+            <article key={paper.title} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <h4 className="font-semibold text-slate-900">{paper.title}</h4>
+              <p className="mt-2 text-sm text-slate-600">{paper.abstract_summary}</p>
+              <div className="mt-3 flex gap-3 text-xs font-medium">
+                <a className="text-blue-600 hover:underline" target="_blank" rel="noreferrer" href={paper.reference_links?.title_search}>Google Scholar</a>
+                <a className="text-blue-600 hover:underline" target="_blank" rel="noreferrer" href={paper.reference_links?.semantic_scholar}>Semantic Scholar</a>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className={panel}>
+      <h2 className="text-lg font-semibold text-slate-900">{titles[feature]}</h2>
+      <div className="mt-5 space-y-5">
+        {Object.entries(result)
+          .filter(([key]) => key !== 'status')
+          .map(([key, value]) => (
+            <div key={key}>
+              <h3 className="font-semibold capitalize text-blue-700 text-sm">{key.replaceAll('_', ' ')}</h3>
+              {Array.isArray(value) ? (
+                <List items={value} />
+              ) : (
+                <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
+                  {typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}
+                </pre>
+              )}
+            </div>
+          ))}
+      </div>
+    </section>
+  );
 }
 
 export default ResultPage;

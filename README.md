@@ -1,66 +1,48 @@
-# AI Research Assistant
+# Research-Assistant — AI Research Assistant (FastAPI + Hybrid RAG)
 
-A professional AI-powered research assistant built for academic and enterprise-style demonstrations. The project combines a modern frontend, Flask backend, document upload, RAG-based question answering, summarization, and comparison workflows.
+A full-stack Retrieval-Augmented Generation (RAG) system built with **Python (FastAPI)** and **React (Vite + Tailwind)** using a clean white developer UI.
 
-## Why this project is strong
+## Project Explanation
 
-- Implements a full-stack AI workflow with frontend and backend separation
-- Uses RAG concepts: document ingestion, chunking, retrieval, and answer generation
-- Supports optional OpenAI LLM integration for more natural responses
-- Includes a Streamlit demo for quick presentation and experimentation
-- Designed to be explained as a three-student MCA project with real-world relevance
+1. **Problem:** Standard AI chatbots often guess or give wrong answers because they don't have access to private or domain-specific documents.
+2. **How it works:** A Retrieval-Augmented Generation (RAG) system in Python. It breaks large documents into smart overlapping chunks, stores them as searchable vectors alongside metadata, finds the exact matching paragraphs for a user's question, and tells the LLM to answer **only** from those facts.
+3. **Why this tech:** **FastAPI** handles multiple user requests asynchronously at the same time without blocking.
+4. **Hardest challenge:** Bad chunk sizes caused the AI to miss important context across paragraphs. Fixed by using overlapping chunk windows (`600` tokens with `80`-token overlap) and adding a **cross-encoder re-ranking** step so the best facts always reach the AI first.
+5. **Security & Scale:** Strict prompt rules instruct the AI to say `"I don't know"` instead of guessing, and frequent queries are **cached (LRU)** to cut response time and API costs.
 
-## Project structure
+## Exact End-to-End Architecture Flow
 
-- frontend/: React + Vite interface for auth, workspace, and AI actions
-- backend/: Flask API with upload, chat, summarization, comparison, and RAG endpoints
-- backend/services/: chunking, embedding, retrieval, PDF loading, and LLM/RAG pipeline logic
-- backend/streamlit_app.py: lightweight Streamlit demo for showcasing the system
+### 1. Ingestion Pipeline (Offline)
+- **Load & Clean:** Parses PDFs/TXT documents, stripping repeated headers, footers, page numbers, and broken line wraps.
+- **Chunking:** Splits text into **500–800 token chunks** (default `600` tokens) with **10–15% overlap** (`80` tokens) so sentences split at a boundary don't lose meaning.
+- **Embedding:** Converts each chunk into a dense numerical vector and stores it in SQLite alongside metadata (`source_file`, `page_number`, `section`).
 
-## Run the backend
-  
+### 2. Retrieval & Generation Pipeline (Online via FastAPI)
+- User asks a question -> converted into a query vector.
+- **Hybrid Search:** Combines **Vector Search** (semantic meaning) + **BM25 Keyword Search** (exact acronyms, IDs, or technical terms) to fetch the **top 15 candidate chunks**.
+- **Cross-Encoder Re-Ranking:** Scores those 15 candidate chunks against the exact question and keeps only the **top 3–5 highest-relevance chunks**.
+- **Grounded Generation:** Sends those top chunks to the LLM with strict system instructions and returns the answer with exact page citations.
+
+## Run Locally
+
+### Backend (FastAPI)
 ```bash
 cd backend
-python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 python app.py
 ```
+Backend runs at `http://localhost:5000` (interactive API docs at `http://localhost:5000/docs`).
 
-The application extracts real PDF text with page metadata, stores indexed documents and embeddings in a local SQLite database, and falls back to the local auth store when MongoDB is not available. MongoDB remains supported through `MONGO_URI`.
-
-## Run the frontend
-
+### Frontend (React + Vite)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+Frontend runs at `http://localhost:3000`.
 
-The workspace is organized as an academic research platform. It includes document title search and selection, cross-paper questions over the selected literature, chunk-level paper/page citations, short and detailed paper summaries, comparison of 2-5 papers across methodology/results/limitations, methodology extraction, contradiction detection, research-gap detection, structured literature-review generation for 2-20 papers, figure/table and equation analysis signals, research idea generation, and a paper-to-concept knowledge graph.
-
-## Run with Docker
-
+### Tests
 ```bash
-docker compose up --build
+backend\.venv\Scripts\python.exe -m pytest backend\tests
 ```
-
-Open `http://localhost:3000` after the containers start. The backend health endpoint is `http://localhost:5000/`.
-
-## Run the Streamlit demo
-
-```bash
-cd backend
-.venv\Scripts\activate
-streamlit run streamlit_app.py
-```
-
-## Optional AI enhancement
-
-Set an OpenAI API key in the backend environment as:
-
-```bash
-set OPENAI_API_KEY=your_key_here
-```
-
-If no key is available, the app gracefully falls back to a rule-based, context-grounded response.

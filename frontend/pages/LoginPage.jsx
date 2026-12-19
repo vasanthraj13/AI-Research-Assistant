@@ -1,15 +1,22 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { IconTerminal, IconArrowRight, IconAlertTriangle, IconCheck } from '../components/Icons';
 
 function LoginPage({ onStatus, onAuthSuccess }) {
   const location = useLocation();
-  const [form, setForm] = useState({ email: location.state?.email || '', password: '' });
+  const [form, setForm] = useState({
+    email: location.state?.email || '',
+    password: '',
+  });
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const signupSuccess = location.state?.signupSuccess;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    setError('');
+    setLoading(true);
 
     try {
       const response = await fetch('http://localhost:5000/api/auth/login', {
@@ -17,48 +24,101 @@ function LoginPage({ onStatus, onAuthSuccess }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: form.email.trim().toLowerCase(),
-          password: form.password
-        })
+          password: form.password,
+        }),
       });
 
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error || 'Login failed.');
+        setError(data.error || 'Authentication failed. Please verify credentials.');
         return;
       }
 
       onAuthSuccess(data.user);
-      onStatus(`Welcome back, ${data.user.name}.`);
+      onStatus?.(`Welcome back, ${data.user.name}.`);
       navigate('/');
-    } catch (error) {
-      setError('Could not reach the backend server.');
+    } catch {
+      setError('Could not connect to FastAPI backend at localhost:5000.');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="mx-auto mt-8 max-w-md rounded-3xl border border-white/10 bg-slate-900/80 p-8 shadow-2xl shadow-black/30 backdrop-blur">
-      <h2 className="text-2xl font-semibold text-white">Sign in</h2>
-      <p className="mt-2 text-sm text-slate-400">Access your research workspace securely.</p>
-      {signupSuccess && (
-        <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-sm text-emerald-200">
-          Account created successfully. Please sign in to continue.
+    <div className="flex min-h-[calc(100vh-140px)] items-center justify-center py-10 px-4">
+      <div className="w-full max-w-sm space-y-6">
+        {/* Header */}
+        <div className="text-center space-y-2">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
+            <IconTerminal className="h-5 w-5" />
+          </div>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Sign in to Research-Assistant</h1>
+          <p className="text-xs text-slate-500">Access your Hybrid RAG library and academic workspace.</p>
         </div>
-      )}
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-        <label className="block">
-          <span className="mb-2 block text-sm font-medium text-slate-300">Email</span>
-          <input type="email" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="w-full rounded-2xl border border-white/10 bg-slate-800/80 px-4 py-3 text-sm text-white outline-none ring-0 placeholder:text-slate-500" placeholder="you@company.com" />
-        </label>
-        <label className="block">
-          <span className="mb-2 block text-sm font-medium text-slate-300">Password</span>
-          <input type="password" required value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="w-full rounded-2xl border border-white/10 bg-slate-800/80 px-4 py-3 text-sm text-white outline-none ring-0 placeholder:text-slate-500" placeholder="••••••••" />
-        </label>
-        {error && <p className="text-sm text-rose-400">{error}</p>}
-        <button type="submit" className="w-full rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:from-cyan-400 hover:to-blue-500">Sign in</button>
-      </form>
-      <p className="mt-5 text-sm text-slate-400">
-        New here? <Link to="/signup" className="font-semibold text-cyan-300">Create an account</Link>
-      </p>
+
+        {/* Card */}
+        <div className="dev-card p-6 shadow-sm">
+          {signupSuccess && (
+            <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
+              <IconCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>Account created successfully. Please sign in below.</span>
+            </div>
+          )}
+
+          {error && (
+            <div className="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              <IconAlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Work Email
+              </label>
+              <input
+                type="email"
+                required
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="researcher@university.edu"
+                className="w-full dev-input px-3 py-2 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder="••••••••"
+                className="w-full dev-input px-3 py-2 text-xs"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full dev-btn-primary py-2 text-xs font-medium"
+            >
+              <span>{loading ? 'Authenticating...' : 'Sign in'}</span>
+              <IconArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </form>
+
+          <div className="mt-5 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
+            Don't have an account?{' '}
+            <Link to="/signup" className="text-blue-600 hover:text-blue-700 font-medium">
+              Create one
+            </Link>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
