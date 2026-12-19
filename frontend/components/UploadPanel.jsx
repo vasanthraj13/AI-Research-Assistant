@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { IconUploadCloud, IconFileText, IconCheck, IconX, IconRefreshCw } from './Icons';
+import { API_URL } from '../src/config';
 
 function UploadPanel({ onStatus, onUploaded }) {
   const [isDragging, setIsDragging] = useState(false);
@@ -28,7 +29,7 @@ function UploadPanel({ onStatus, onUploaded }) {
       try {
         const formData = new FormData();
         formData.append('file', file);
-        const response = await fetch('http://localhost:5000/api/upload/', {
+        const response = await fetch(`${API_URL}/upload/`, {
           method: 'POST',
           body: formData,
         });

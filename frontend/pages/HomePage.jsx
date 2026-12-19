@@ -17,7 +17,9 @@ import {
 } from '../components/Icons';
 import DocumentSidebar from '../components/DocumentSidebar';
 
-const API = 'http://localhost:5000/api';
+import { API_URL } from '../src/config';
+
+const API = API_URL;
 
 async function request(path, options = {}) {
   const response = await fetch(`${API}${path}`, {
