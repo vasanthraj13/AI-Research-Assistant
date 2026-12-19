@@ -42,6 +42,17 @@ npm run dev
 ```
 Frontend runs at `http://localhost:3000`.
 
+## Deploy Online
+
+The frontend is a static site and can be deployed to GitHub Pages. The FastAPI backend must run separately:
+
+1. In GitHub repository **Settings → Pages**, set the source to **GitHub Actions**.
+2. In Render, create a **Blueprint** from this repository using `render.yaml`. Set `MONGO_URI` to a MongoDB connection string and `OPENAI_API_KEY` to an OpenAI API key in Render's environment settings. Do not commit these secrets.
+3. In the GitHub repository, open **Settings → Secrets and variables → Actions → Variables** and add `VITE_API_URL` with the backend base URL, such as `https://ai-research-assistant-api-vasanthraj13.onrender.com`. The Pages workflow uses this variable when building the frontend.
+4. Push to `main` or manually run the **Deploy frontend to GitHub Pages** workflow.
+
+Render's free service uses ephemeral storage. Uploaded documents and SQLite data may be lost when the service restarts; use persistent storage before relying on it for important data. GitHub Pages alone cannot run the backend.
+
 ### Tests
 ```bash
 backend\.venv\Scripts\python.exe -m pytest backend\tests

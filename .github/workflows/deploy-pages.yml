@@ -35,6 +35,8 @@ jobs:
       - name: Build
         run: npm run build
         working-directory: frontend
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://ai-research-assistant-api-vasanthraj13.onrender.com' }}
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
